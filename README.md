@@ -40,9 +40,14 @@ Crea el fichero `~/.config/garmin/connect-personal-api-key` con la clave dentro.
 **Windows (PowerShell):**
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\.config\garmin" | Out-Null
-Set-Content -Path "$HOME\.config\garmin\connect-personal-api-key" `
-            -Value "PEGA_AQUI_TU_CLAVE" -NoNewline -Encoding utf8
+[System.IO.File]::WriteAllText("$HOME\.config\garmin\connect-personal-api-key", "PEGA_AQUI_TU_CLAVE")
 ```
+
+> No uses `Set-Content -Encoding utf8` ni el Bloc de notas para guardar la clave.
+> En Windows PowerShell 5.1 escriben un BOM invisible al principio del fichero
+> que acaba formando parte de la clave y Garmin la rechaza. El comando de arriba
+> escribe UTF-8 limpio. (El servidor también limpia el BOM por su cuenta, pero
+> mejor no generarlo.)
 
 **macOS / Linux:**
 ```bash
@@ -143,6 +148,41 @@ Si necesitas la serie entera —por ejemplo para calcular un máximo exacto— p
   Por eso cada uno instala esto en su máquina con su propia clave.
 - **Ritmo.** Si Garmin responde con un 429, espera un poco. Prefiere una consulta
   de rango amplio a muchas consultas de un día.
+
+---
+
+## Si algo no funciona
+
+**`Failed to connect — CONNECTION_CLOSED` al añadir el MCP**
+
+Claude Code no encuentra `uvx`. El instalador de uv lo deja en `~/.local/bin`,
+que no entra en el PATH hasta que reinicias la terminal (y a veces ni así).
+Comprueba si está:
+
+```bash
+uvx --version
+```
+
+Si no responde, apunta a la ruta absoluta al registrar el MCP:
+
+```bash
+# Windows
+claude mcp remove garmin
+claude mcp add garmin -- "C:\Users\TU_USUARIO\.local\bin\uvx.exe" --from git+https://github.com/orioltorrent5/garmin.orioltorrent.com garmin-mcp
+
+# macOS / Linux
+claude mcp add garmin -- ~/.local/bin/uvx --from git+https://github.com/orioltorrent5/garmin.orioltorrent.com garmin-mcp
+```
+
+**`UnicodeEncodeError` con `\ufeff`**
+
+El fichero de la clave tiene un BOM. Vuelve a guardarlo con el comando
+`[System.IO.File]::WriteAllText(...)` del paso 2.
+
+**Garmin responde 401**
+
+La clave ha caducado o se ha borrado. Revisa su estado en
+`connect.garmin.com/app/settings/personalApiToken` y crea una nueva.
 
 ---
 

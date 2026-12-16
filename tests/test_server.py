@@ -267,3 +267,34 @@ def test_garmin_failures_keep_their_guidance(monkeypatch):
     monkeypatch.setattr(srv.SESSION, "execute", boom)
     with pytest.raises(ToolError, match="rate limiting"):
         srv.garmin_get_profile()
+
+
+# ------------------------------------------------------------ key hygiene
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "\ufeffABC123",          # PowerShell 5.1 -Encoding utf8, or Notepad
+        "ABC123\n",              # trailing newline from an editor
+        "  ABC123  ",            # stray whitespace from a copy-paste
+        "\ufeff  ABC123\r\n",    # all three at once, Windows line ending
+    ],
+)
+def test_key_is_cleaned_before_use(raw):
+    """A BOM or stray whitespace must not reach Garmin's Authorization header.
+
+    The header is latin-1, so a leading BOM raises UnicodeEncodeError deep in
+    the HTTP layer with a message that never mentions the key file.
+    """
+    from garmin_mcp.auth import _clean_key
+
+    cleaned = _clean_key(raw)
+    assert cleaned == "ABC123"
+    cleaned.encode("latin-1")  # must not raise
+
+
+def test_blank_key_reports_setup_instructions():
+    from garmin_mcp.auth import GarminAuthError, _clean_key
+
+    with pytest.raises(GarminAuthError, match="personalApiToken"):
+        _clean_key("\ufeff  \n")

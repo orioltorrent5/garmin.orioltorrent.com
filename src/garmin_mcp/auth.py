@@ -35,6 +35,22 @@ class GarminAuthError(RuntimeError):
     """The Personal API key is missing, malformed or rejected by Garmin."""
 
 
+def _clean_key(api_key: str) -> str:
+    """Strip whatever an editor wrapped around the key before Garmin sees it.
+
+    Saving the key on Windows very easily leaves a UTF-8 byte-order mark on the
+    front: PowerShell 5.1 writes one for `Set-Content -Encoding utf8`, and
+    Notepad adds one too. The BOM then rides along inside the Authorization
+    header, which is latin-1, and the request dies on an encoding error that
+    says nothing about the real cause. Trailing newlines are just as easy to
+    introduce and just as invisible, so both go.
+    """
+    cleaned = api_key.strip().lstrip("\ufeff").strip()
+    if not cleaned:
+        raise GarminAuthError(SETUP_HINT)
+    return cleaned
+
+
 class GarminSession:
     """Owns the authenticated client and re-authenticates on an expired token.
 
@@ -51,7 +67,9 @@ class GarminSession:
     def _build_client(self, *, force_refresh: bool) -> GarminPersonalApiClient:
         """Resolve the key, mint a token and (re)point the client at it."""
         try:
-            api_key = resolve_api_key()
+            api_key = _clean_key(resolve_api_key())
+        except GarminAuthError:
+            raise
         except Exception as exc:  # missing file, blank env var, unreadable path
             raise GarminAuthError(SETUP_HINT) from exc
 
